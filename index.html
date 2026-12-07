@@ -41,7 +41,7 @@ textarea{width:100%}
 .stat b{display:block;font-size:22px}.stat span{font-size:12px;color:var(--mu)}
 h2{font-size:15px;margin:20px 0 8px}
 .bar{display:flex;align-items:center;gap:8px;font-size:13px;margin-bottom:6px}
-.bar i{flex:0 0 64px;font-style:normal}
+.bar i{flex:0 0 104px;font-style:normal;font-size:12px;overflow-wrap:anywhere}
 .bar div{flex:1;height:12px;background:var(--ln);border-radius:6px;overflow:hidden}
 .bar div u{display:block;height:100%;background:var(--ac)}
 .bar em{flex:0 0 76px;font-style:normal;text-align:right;color:var(--mu)}
@@ -72,22 +72,42 @@ if("serviceWorker" in navigator){window.addEventListener("load",function(){navig
 </script>
 <script>
 (function(){
-var SUBJ=["憲法","民法","刑法"];
+var BASE=["憲法","民法","刑法"];
 var KEY="shiho-tanto-v1";
 var SAMPLE=[
-{id:"s1",subj:"憲法",text:"国会は、国権の最高機関であって、国の唯一の立法機関である。",ans:true,exp:"憲法41条の文言どおり。正しい。"},
-{id:"s2",subj:"憲法",text:"内閣総理大臣は、国会議員の中から、内閣の指名により天皇が任命する。",ans:false,exp:"内閣総理大臣は国会議員の中から国会の議決で指名し(67条1項)、天皇が任命する(6条1項)。指名するのは内閣ではなく国会。"},
-{id:"s3",subj:"民法",text:"成年年齢は18歳である。",ans:true,exp:"民法4条。2022年4月1日の改正施行により20歳から18歳に引き下げられた。"},
-{id:"s4",subj:"民法",text:"債権は、債権者が権利を行使することができることを知った時から5年間行使しないときは、時効によって消滅する。",ans:true,exp:"民法166条1項1号(主観的起算点5年)。あわせて同項2号の客観的起算点(権利を行使することができる時から10年)も押さえる。"},
-{id:"s5",subj:"刑法",text:"殺人罪の法定刑は、死刑又は無期若しくは3年以上の懲役である。",ans:false,exp:"刑法199条の法定刑は、死刑又は無期若しくは5年以上の懲役。3年以上ではない。"},
-{id:"s6",subj:"刑法",text:"窃盗罪の法定刑は、10年以下の懲役又は50万円以下の罰金である。",ans:true,exp:"刑法235条。罰金刑が選択刑として定められている点も確認する。"}
+{id:"s1",subj:"憲法",f:"統治",text:"国会は、国権の最高機関であって、国の唯一の立法機関である。",ans:true,exp:"憲法41条の文言どおり。正しい。"},
+{id:"s2",subj:"憲法",f:"統治",text:"内閣総理大臣は、国会議員の中から、内閣の指名により天皇が任命する。",ans:false,exp:"内閣総理大臣は国会議員の中から国会の議決で指名し(67条1項)、天皇が任命する(6条1項)。指名するのは内閣ではなく国会。"},
+{id:"s3",subj:"民法",f:"総則",text:"成年年齢は18歳である。",ans:true,exp:"民法4条。2022年4月1日の改正施行により20歳から18歳に引き下げられた。"},
+{id:"s4",subj:"民法",f:"総則",text:"債権は、債権者が権利を行使することができることを知った時から5年間行使しないときは、時効によって消滅する。",ans:true,exp:"民法166条1項1号(主観的起算点5年)。あわせて同項2号の客観的起算点(権利を行使することができる時から10年)も押さえる。"},
+{id:"s5",subj:"刑法",f:"各論",text:"殺人罪の法定刑は、死刑又は無期若しくは3年以上の懲役である。",ans:false,exp:"刑法199条の法定刑は、死刑又は無期若しくは5年以上の懲役。3年以上ではない。"},
+{id:"s6",subj:"刑法",f:"各論",text:"窃盗罪の法定刑は、10年以下の懲役又は50万円以下の罰金である。",ans:true,exp:"刑法235条。罰金刑が選択刑として定められている点も確認する。"}
 ];
 var D={qs:SAMPLE.slice(),logs:[]};
 try{var r=localStorage.getItem(KEY);if(r){var j=JSON.parse(r);if(j&&j.qs&&j.logs)D=j}}catch(e){}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(D))}catch(e){}}
-function norm(){D.logs.forEach(function(l){if(!l.id)l.id=l.t+"-"+l.q});D.qs.forEach(function(q){if(q.u==null)q.u=0})}
+var SF={s1:"統治",s2:"統治",s3:"総則",s4:"総則",s5:"各論",s6:"各論"};
+function norm(){D.logs.forEach(function(l){if(!l.id)l.id=l.t+"-"+l.q});D.qs.forEach(function(q){if(q.u==null)q.u=0;if(!q.f&&SF[q.id])q.f=SF[q.id]})}
 norm();
 function live(){return D.qs.filter(function(q){return !q.del})}
+/*H1*/
+function qf(q){return q.f||"未分類"}
+function subjects(){var a=BASE.slice();live().forEach(function(q){if(q.subj&&a.indexOf(q.subj)<0)a.push(q.subj)});return a}
+function fieldsOf(sj){var a=[];live().forEach(function(q){if((sj==="all"||q.subj===sj)&&a.indexOf(qf(q))<0)a.push(qf(q))});return a}
+var DAY=86400000,INT=[1,3,7,14,30,60];
+function dstart(t){var d=new Date(t);d.setHours(0,0,0,0);return d.getTime()}
+function srs(){var m={};D.logs.slice().sort(function(x,y){return x.t-y.t}).forEach(function(l){var o=m[l.q]||{s:0,last:0};o.s=l.ok?Math.min(o.s+1,INT.length-1):0;o.last=l.t;m[l.q]=o});return m}
+function isDue(m,id){var o=m[id];return !!o&&Math.round((dstart(Date.now())-dstart(o.last))/DAY)>=INT[o.s]}
+function parseTable(txt){var d=txt.indexOf("\t")>=0?"\t":",";var rows=[],row=[],c="",q=false;
+for(var i=0;i<txt.length;i++){var ch=txt[i];
+if(q){if(ch==='"'){if(txt[i+1]==='"'){c+='"';i++}else q=false}else c+=ch}
+else if(ch==='"'&&c==="")q=true;
+else if(ch===d){row.push(c);c=""}
+else if(ch==="\n"||ch==="\r"){if(ch==="\r"&&txt[i+1]==="\n")i++;row.push(c);c="";rows.push(row);row=[]}
+else c+=ch}
+if(c!==""||row.length){row.push(c);rows.push(row)}
+return rows.filter(function(r){return r.some(function(x){return x.trim()!==""})})}
+function parseAns(x){x=String(x==null?"":x).trim();if(/^(○|〇|o|O|正|true|TRUE|True|1)$/.test(x))return true;if(/^(×|✕|x|X|誤|false|FALSE|False|0)$/.test(x))return false;return null}
+/*H2*/
 function merge(a,b){var lm={},qm={};
 a.logs.concat(b.logs).forEach(function(l){lm[l.id]=l});
 a.qs.concat(b.qs).forEach(function(q){var o=qm[q.id];if(!o||(q.u||0)>(o.u||0))qm[q.id]=q});
@@ -124,11 +144,13 @@ tabs.forEach(function(x){x.setAttribute("aria-selected",x===b?"true":"false")});
 if(b.dataset.t==="s")renderStats();if(b.dataset.t==="m")renderManage();}});
 
 /* practice */
-var fSubj="all",fMode="all",cur=null,answered=false;
-function pool(){return live().filter(function(q){
+var fSubj="all",fField="all",fMode="all",cur=null,answered=false,impNote="";
+function pool(){var m=srs();return live().filter(function(q){
 if(fSubj!=="all"&&q.subj!==fSubj)return false;
+if(fField!=="all"&&qf(q)!==fField)return false;
+if(fMode==="due")return isDue(m,q.id);
 if(fMode==="wrong")return lastOk(q.id)===false;
-if(fMode==="new")return stat(q.id).a===0;
+if(fMode==="new")return !m[q.id];
 return true})}
 function pick(){var p=pool();if(!p.length){cur=null;return}
 var c=p.filter(function(q){return !cur||q.id!==cur.id});if(!c.length)c=p;
@@ -136,17 +158,24 @@ cur=c[Math.floor(Math.random()*c.length)];answered=false}
 function sel(opts,val,fn){var s=document.createElement("select");
 opts.forEach(function(o){var op=el("option",null,o[1]);op.value=o[0];if(o[0]===val)op.selected=true;s.appendChild(op)});
 s.onchange=function(){fn(s.value)};return s}
+function pairs(a){return a.map(function(x){return[x,x]})}
 function renderPractice(){
 var root=$("p");root.textContent="";
 var row=el("div","row");
-row.appendChild(sel([["all","全科目"]].concat(SUBJ.map(function(s){return[s,s]})),fSubj,function(v){fSubj=v;cur=null;pick();renderPractice()}));
-row.appendChild(sel([["all","すべての問題"],["wrong","前回間違えた問題"],["new","未回答の問題"]],fMode,function(v){fMode=v;cur=null;pick();renderPractice()}));
+row.appendChild(sel([["all","全科目"]].concat(pairs(subjects())),fSubj,function(v){fSubj=v;fField="all";cur=null;pick();renderPractice()}));
+row.appendChild(sel([["all","全分野"]].concat(pairs(fieldsOf(fSubj))),fField,function(v){fField=v;cur=null;pick();renderPractice()}));
+row.appendChild(sel([["all","すべての問題"],["due","今日の復習"],["wrong","前回間違えた問題"],["new","未回答の問題"]],fMode,function(v){fMode=v;cur=null;pick();renderPractice()}));
 root.appendChild(row);
+var m=srs(),dn=0,nn=0;
+live().forEach(function(q){if((fSubj!=="all"&&q.subj!==fSubj)||(fField!=="all"&&qf(q)!==fField))return;if(!m[q.id])nn++;else if(isDue(m,q.id))dn++});
+var sm=el("div","meta","今日の復習 "+dn+"問 / 未回答 "+nn+"問");
+if(dn&&fMode!=="due"){var go=el("button","btn sub sm","今日の復習を始める");go.style.marginLeft="8px";go.onclick=function(){fMode="due";cur=null;pick();renderPractice()};sm.appendChild(go)}
+root.appendChild(sm);
 if(!cur||!live().some(function(q){return q.id===cur.id}))pick();
-if(!cur){root.appendChild(el("p","empty","この条件に当てはまる問題がありません。条件を変えるか、「問題管理」で問題を追加してください。"));return}
+if(!cur){root.appendChild(el("p","empty",fMode==="due"?"復習の期限が来ている問題はありません。":"この条件に当てはまる問題がありません。条件を変えるか、「問題管理」で問題を追加してください。"));return}
 var q=el("div","q");
 var st=stat(cur.id);
-q.appendChild(el("div","meta",cur.subj+"　この問題の正答 "+st.c+"/"+st.a+"回"));
+q.appendChild(el("div","meta",cur.subj+(cur.f?" / "+cur.f:"")+"　この問題の正答 "+st.c+"/"+st.a+"回"));
 q.appendChild(el("p","stmt",cur.text));
 var ans=el("div","ans");
 [[true,"○"],[false,"×"]].forEach(function(o){
@@ -158,6 +187,7 @@ b.style.borderColor=ok?"var(--ok)":"var(--ng)";
 var res=el("div","res "+(ok?"ok":"ng"));
 res.appendChild(el("b",null,ok?"正解":"不正解(正答は"+(cur.ans?"○":"×")+")"));
 res.appendChild(el("p",null,cur.exp||"解説は未入力です。"));
+var o2=srs()[cur.id];res.appendChild(el("p","meta","次の復習の目安: "+INT[o2.s]+"日後"));
 q.appendChild(res);
 var nx=el("button","btn",pool().length?"次の問題":"終了");nx.style.marginTop="12px";
 nx.onclick=function(){pick();renderPractice()};q.appendChild(nx)};
@@ -166,19 +196,25 @@ q.appendChild(ans);root.appendChild(q)}
 
 /* stats */
 function pct(c,a){return a?Math.round(c/a*100):0}
+function barRow(root,label,k,n){var b=el("div","bar");b.appendChild(el("i",null,label));var t=el("div");var u=el("u");u.style.width=pct(k,n)+"%";t.appendChild(u);b.appendChild(t);b.appendChild(el("em",null,pct(k,n)+"%("+k+"/"+n+")"));root.appendChild(b)}
 function renderStats(){
 var root=$("s");root.textContent="";
 var a=D.logs.length,c=D.logs.filter(function(l){return l.ok}).length;
 var tk=dayKey(Date.now()),today=D.logs.filter(function(l){return dayKey(l.t)===tk}).length;
+var m=srs(),dn=live().filter(function(q){return isDue(m,q.id)}).length;
 var g=el("div","grid");
 [[a,"累計回答"],[pct(c,a)+"%","正答率"],[today,"今日の回答"]].forEach(function(x){
 var s=el("div","stat");s.appendChild(el("b",null,String(x[0])));s.appendChild(el("span",null,x[1]));g.appendChild(s)});
 root.appendChild(g);
+root.appendChild(el("p","meta","今日の復習の対象: "+dn+"問"));
 if(!a){root.appendChild(el("p","empty","まだ回答がありません。「演習」で問題を解くと、ここに記録が表示されます。"));return}
 root.appendChild(el("h2",null,"科目別の正答率"));
-SUBJ.forEach(function(s){var L=D.logs.filter(function(l){return l.s===s}),k=L.filter(function(l){return l.ok}).length;
-var b=el("div","bar");b.appendChild(el("i",null,s));var t=el("div");var u=el("u");u.style.width=pct(k,L.length)+"%";t.appendChild(u);b.appendChild(t);
-b.appendChild(el("em",null,pct(k,L.length)+"%("+k+"/"+L.length+")"));root.appendChild(b)});
+subjects().forEach(function(s){var L=D.logs.filter(function(l){return l.s===s});barRow(root,s,L.filter(function(l){return l.ok}).length,L.length)});
+root.appendChild(el("h2",null,"分野別の正答率"));
+var qm={};D.qs.forEach(function(q){qm[q.id]=q});
+var fm={},fk=[];
+D.logs.forEach(function(l){var q=qm[l.q],key=l.s+" / "+(q?qf(q):"未分類");if(!fm[key]){fm[key]={k:0,n:0};fk.push(key)}fm[key].n++;if(l.ok)fm[key].k++});
+fk.sort().forEach(function(k){barRow(root,k,fm[k].k,fm[k].n)});
 root.appendChild(el("h2",null,"直近7日の回答数"));
 var days=el("div","days"),arr=[],mx=1;
 for(var i=6;i>=0;i--){var d=new Date();d.setDate(d.getDate()-i);var k2=dayKey(d.getTime());
@@ -191,24 +227,46 @@ if(!w.length)root.appendChild(el("p","empty","間違えた問題はまだあり�
 w.forEach(function(x){var it=el("div","item");it.appendChild(el("span",null,"["+x.q.subj+"] "+x.q.text));it.appendChild(el("span",null,x.w+"/"+x.a+"回誤答"));it.lastChild.style.flex="0 0 auto";it.lastChild.style.color="var(--ng)";root.appendChild(it)})}
 
 /* manage */
+function newId(){return "u"+Date.now()+Math.random().toString(36).slice(2,6)}
+function importRows(txt){var rows=parseTable(txt),add=0,dup=0,bad=0,seen={};
+live().forEach(function(q){seen[q.subj+"\u0001"+q.text]=1});
+rows.forEach(function(r,i){var a=parseAns(r[3]);
+if(a===null){if(i>0)bad++;return}
+var sj=(r[0]||"").trim(),t=(r[2]||"").trim();if(!sj||!t){bad++;return}
+var k=sj+"\u0001"+t;if(seen[k]){dup++;return}seen[k]=1;
+D.qs.push({id:newId(),subj:sj,f:(r[1]||"").trim(),text:t,ans:a,exp:(r[4]||"").trim(),u:Date.now()});add++});
+if(add){save();schedule()}
+return{add:add,dup:dup,bad:bad}}
 function renderManage(){
 var root=$("m");root.textContent="";
 root.appendChild(el("h2",null,"問題を追加する"));
-var sb=sel(SUBJ.map(function(s){return[s,s]}),SUBJ[0],function(){});
+var dls=el("datalist");dls.id="dl-s";subjects().forEach(function(x){var o=el("option");o.value=x;dls.appendChild(o)});
+var dlf=el("datalist");dlf.id="dl-f";fieldsOf("all").forEach(function(x){if(x==="未分類")return;var o=el("option");o.value=x;dlf.appendChild(o)});
+root.appendChild(dls);root.appendChild(dlf);
+var sb=el("input");sb.setAttribute("list","dl-s");sb.style.width="100%";sb.placeholder="例: 憲法(新しい科目名も入力できます)";
+var fb=el("input");fb.setAttribute("list","dl-f");fb.style.width="100%";fb.placeholder="例: 人権(省略できます)";
 var tx=el("textarea");tx.rows=3;tx.placeholder="例: 〇〇は□□である。";
 var ab=sel([["t","正しい(○)"],["f","誤り(×)"]],"t",function(){});
 var ex=el("textarea");ex.rows=3;ex.placeholder="根拠条文や判例、誤りの理由など";
 root.appendChild(el("label",null,"科目"));root.appendChild(sb);
+root.appendChild(el("label",null,"分野"));root.appendChild(fb);
 root.appendChild(el("label",null,"問題文(正誤を判断する一文)"));root.appendChild(tx);
 root.appendChild(el("label",null,"正答"));root.appendChild(ab);
 root.appendChild(el("label",null,"解説"));root.appendChild(ex);
 var add=el("button","btn","問題を保存");add.style.marginTop="12px";
 var msg=el("p","meta","");
-add.onclick=function(){var t=tx.value.trim();if(!t){msg.textContent="問題文を入力してください。";return}
-D.qs.push({id:"u"+Date.now(),subj:sb.value,text:t,ans:ab.value==="t",exp:ex.value.trim(),u:Date.now()});save();schedule();renderManage()};
+add.onclick=function(){var t=tx.value.trim(),sj=sb.value.trim();if(!sj||!t){msg.textContent="科目と問題文を入力してください。";return}
+D.qs.push({id:newId(),subj:sj,f:fb.value.trim(),text:t,ans:ab.value==="t",exp:ex.value.trim(),u:Date.now()});save();schedule();renderManage()};
 root.appendChild(add);root.appendChild(msg);
+root.appendChild(el("h2",null,"まとめて追加(表計算から貼り付け)"));
+root.appendChild(el("p","meta","列の順番は「科目 / 分野 / 問題文 / 正答(○か×) / 解説」です。スプレッドシートやエクセルで範囲をコピーして貼り付けます。1行目が見出しでも構いません。"));
+var bt=el("textarea");bt.rows=5;bt.setAttribute("aria-label","まとめて追加用の貼り付け欄");root.appendChild(bt);
+var bb=el("button","btn sub sm","取り込む");bb.style.marginTop="8px";
+bb.onclick=function(){var r=importRows(bt.value);impNote=r.add+"問を追加しました。"+(r.dup?"重複"+r.dup+"行は除きました。":"")+(r.bad?"読み取れない行が"+r.bad+"行ありました(正答は○か×にしてください)。":"");renderManage()};
+root.appendChild(bb);root.appendChild(el("p","meta",impNote));
+root.appendChild(el("p","meta","同期用スプレッドシートの「import」シートに入力しても、次の同期で取り込まれます。"));
 root.appendChild(el("h2",null,"登録済みの問題("+live().length+"問)"));
-live().forEach(function(q){var it=el("div","item");it.appendChild(el("span",null,"["+q.subj+"] "+q.text+"("+(q.ans?"○":"×")+")"));
+live().forEach(function(q){var it=el("div","item");it.appendChild(el("span",null,"["+q.subj+(q.f?" / "+q.f:"")+"] "+q.text+"("+(q.ans?"○":"×")+")"));
 var d=el("button","btn sub sm","削除");d.onclick=function(){if(d.dataset.c!=="1"){d.dataset.c="1";d.textContent="本当に削除";return}
 q.del=true;q.u=Date.now();save();schedule();renderManage()};it.appendChild(d);root.appendChild(it)});
 root.appendChild(el("h2",null,"同期(Googleスプレッドシート)"));
