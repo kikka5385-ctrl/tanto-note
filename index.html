@@ -85,6 +85,31 @@ var SAMPLE=[
 var D={qs:SAMPLE.slice(),logs:[]};
 try{var r=localStorage.getItem(KEY);if(r){var j=JSON.parse(r);if(j&&j.qs&&j.logs)D=j}}catch(e){}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(D))}catch(e){}}
+function norm(){D.logs.forEach(function(l){if(!l.id)l.id=l.t+"-"+l.q});D.qs.forEach(function(q){if(q.u==null)q.u=0})}
+norm();
+function live(){return D.qs.filter(function(q){return !q.del})}
+function merge(a,b){var lm={},qm={};
+a.logs.concat(b.logs).forEach(function(l){lm[l.id]=l});
+a.qs.concat(b.qs).forEach(function(q){var o=qm[q.id];if(!o||(q.u||0)>(o.u||0))qm[q.id]=q});
+return{qs:Object.keys(qm).map(function(k){return qm[k]}),logs:Object.keys(lm).map(function(k){return lm[k]}).sort(function(x,y){return x.t-y.t})}}
+var SK="shiho-tanto-sync",S={url:"",token:"",last:0},syncing=false,timer=null,note="";
+try{var sr=localStorage.getItem(SK);if(sr)S=JSON.parse(sr)}catch(e){}
+function saveS(){try{localStorage.setItem(SK,JSON.stringify(S))}catch(e){}}
+function setNote(m){note=m;var n=document.getElementById("syncnote");if(n)n.textContent=m}
+function schedule(){if(!S.url||!S.token)return;clearTimeout(timer);timer=setTimeout(sync,3000)}
+function sync(){
+if(!S.url||!S.token)return Promise.resolve();
+if(syncing)return Promise.resolve();
+if(!navigator.onLine){setNote("オフラインです。オンラインになると同期します。");return Promise.resolve()}
+syncing=true;setNote("同期中…");
+return fetch(S.url,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify({token:S.token,qs:D.qs,logs:D.logs})})
+.then(function(r){return r.json()})
+.then(function(j){if(!j.ok)throw new Error(j.error||"error");
+D=merge(D,{qs:j.qs,logs:j.logs});save();S.last=Date.now();saveS();
+setNote("同期しました("+new Date(S.last).toLocaleString("ja-JP")+")");
+if(!document.getElementById("s").hidden)renderStats()})
+.catch(function(){setNote("同期できませんでした。URLと合言葉、通信状態を確認してください。")})
+.then(function(){syncing=false})}
 function $(id){return document.getElementById(id)}
 function el(tag,cls,txt){var e=document.createElement(tag);if(cls)e.className=cls;if(txt!=null)e.textContent=txt;return e}
 function dayKey(t){var d=new Date(t);return d.getFullYear()+"-"+(d.getMonth()+1)+"-"+d.getDate()}
@@ -100,7 +125,7 @@ if(b.dataset.t==="s")renderStats();if(b.dataset.t==="m")renderManage();}});
 
 /* practice */
 var fSubj="all",fMode="all",cur=null,answered=false;
-function pool(){return D.qs.filter(function(q){
+function pool(){return live().filter(function(q){
 if(fSubj!=="all"&&q.subj!==fSubj)return false;
 if(fMode==="wrong")return lastOk(q.id)===false;
 if(fMode==="new")return stat(q.id).a===0;
@@ -117,7 +142,7 @@ var row=el("div","row");
 row.appendChild(sel([["all","全科目"]].concat(SUBJ.map(function(s){return[s,s]})),fSubj,function(v){fSubj=v;cur=null;pick();renderPractice()}));
 row.appendChild(sel([["all","すべての問題"],["wrong","前回間違えた問題"],["new","未回答の問題"]],fMode,function(v){fMode=v;cur=null;pick();renderPractice()}));
 root.appendChild(row);
-if(!cur||!D.qs.some(function(q){return q.id===cur.id}))pick();
+if(!cur||!live().some(function(q){return q.id===cur.id}))pick();
 if(!cur){root.appendChild(el("p","empty","この条件に当てはまる問題がありません。条件を変えるか、「問題管理」で問題を追加してください。"));return}
 var q=el("div","q");
 var st=stat(cur.id);
@@ -128,7 +153,7 @@ var ans=el("div","ans");
 var b=el("button",null,o[1]);b.setAttribute("aria-label",o[0]?"正しい":"誤り");
 b.onclick=function(){if(answered)return;answered=true;
 var ok=(o[0]===cur.ans);
-D.logs.push({q:cur.id,s:cur.subj,ok:ok,t:Date.now()});save();
+var tn=Date.now();D.logs.push({id:tn+"-"+cur.id,q:cur.id,s:cur.subj,ok:ok,t:tn});save();schedule();
 b.style.borderColor=ok?"var(--ok)":"var(--ng)";
 var res=el("div","res "+(ok?"ok":"ng"));
 res.appendChild(el("b",null,ok?"正解":"不正解(正答は"+(cur.ans?"○":"×")+")"));
@@ -161,7 +186,7 @@ var n=D.logs.filter(function(l){return dayKey(l.t)===k2}).length;arr.push([d.get
 arr.forEach(function(x){var col=el("div");col.appendChild(el("div",null,String(x[1])));var u=el("u");u.style.height=Math.round(x[1]/mx*56)+"px";col.appendChild(u);col.appendChild(el("div",null,x[0]));days.appendChild(col)});
 root.appendChild(days);
 root.appendChild(el("h2",null,"間違いが多い問題"));
-var w=D.qs.map(function(q){var s=stat(q.id);return{q:q,w:s.a-s.c,a:s.a}}).filter(function(x){return x.w>0}).sort(function(x,y){return y.w-x.w}).slice(0,5);
+var w=live().map(function(q){var s=stat(q.id);return{q:q,w:s.a-s.c,a:s.a}}).filter(function(x){return x.w>0}).sort(function(x,y){return y.w-x.w}).slice(0,5);
 if(!w.length)root.appendChild(el("p","empty","間違えた問題はまだありません。"));
 w.forEach(function(x){var it=el("div","item");it.appendChild(el("span",null,"["+x.q.subj+"] "+x.q.text));it.appendChild(el("span",null,x.w+"/"+x.a+"回誤答"));it.lastChild.style.flex="0 0 auto";it.lastChild.style.color="var(--ng)";root.appendChild(it)})}
 
@@ -180,22 +205,34 @@ root.appendChild(el("label",null,"解説"));root.appendChild(ex);
 var add=el("button","btn","問題を保存");add.style.marginTop="12px";
 var msg=el("p","meta","");
 add.onclick=function(){var t=tx.value.trim();if(!t){msg.textContent="問題文を入力してください。";return}
-D.qs.push({id:"u"+Date.now(),subj:sb.value,text:t,ans:ab.value==="t",exp:ex.value.trim()});save();renderManage()};
+D.qs.push({id:"u"+Date.now(),subj:sb.value,text:t,ans:ab.value==="t",exp:ex.value.trim(),u:Date.now()});save();schedule();renderManage()};
 root.appendChild(add);root.appendChild(msg);
-root.appendChild(el("h2",null,"登録済みの問題("+D.qs.length+"問)"));
-D.qs.forEach(function(q){var it=el("div","item");it.appendChild(el("span",null,"["+q.subj+"] "+q.text+"("+(q.ans?"○":"×")+")"));
+root.appendChild(el("h2",null,"登録済みの問題("+live().length+"問)"));
+live().forEach(function(q){var it=el("div","item");it.appendChild(el("span",null,"["+q.subj+"] "+q.text+"("+(q.ans?"○":"×")+")"));
 var d=el("button","btn sub sm","削除");d.onclick=function(){if(d.dataset.c!=="1"){d.dataset.c="1";d.textContent="本当に削除";return}
-D.qs=D.qs.filter(function(x){return x.id!==q.id});save();renderManage()};it.appendChild(d);root.appendChild(it)});
+q.del=true;q.u=Date.now();save();schedule();renderManage()};it.appendChild(d);root.appendChild(it)});
+root.appendChild(el("h2",null,"同期(Googleスプレッドシート)"));
+var su=el("input");su.type="text";su.style.width="100%";su.value=S.url||"";su.placeholder="https://script.google.com/macros/s/.../exec";su.setAttribute("aria-label","同期用URL");
+var st2=el("input");st2.type="password";st2.style.width="100%";st2.value=S.token||"";st2.setAttribute("aria-label","合言葉");st2.autocomplete="off";
+root.appendChild(el("label",null,"同期用URL"));root.appendChild(su);
+root.appendChild(el("label",null,"合言葉"));root.appendChild(st2);
+var sb2=el("button","btn","保存して同期");sb2.style.marginTop="12px";
+sb2.onclick=function(){S.url=su.value.trim();S.token=st2.value.trim();saveS();sync().then(renderManage)};
+root.appendChild(sb2);
+var sn=el("p","meta",note||(S.url?"":"未設定です。"));sn.id="syncnote";root.appendChild(sn);
 root.appendChild(el("h2",null,"バックアップ(JSON)"));
 var ta=el("textarea");ta.rows=5;ta.setAttribute("aria-label","バックアップ用JSON");root.appendChild(ta);
 var r2=el("div","row");r2.style.marginTop="8px";
 var ex2=el("button","btn sub sm","書き出す");ex2.onclick=function(){ta.value=JSON.stringify(D);ta.select();bm.textContent="全選択しました。コピーして保存してください。"};
 var im=el("button","btn sub sm","読み込む(現在のデータを置き換え)");
 var bm=el("p","meta","");
-im.onclick=function(){try{var j=JSON.parse(ta.value);if(!j.qs||!j.logs)throw 0;D=j;save();cur=null;renderManage();}catch(e){bm.textContent="読み込めませんでした。書き出したJSONをそのまま貼り付けてください。"}};
+im.onclick=function(){try{var j=JSON.parse(ta.value);if(!j.qs||!j.logs)throw 0;D=j;norm();save();schedule();cur=null;renderManage();}catch(e){bm.textContent="読み込めませんでした。書き出したJSONをそのまま貼り付けてください。"}};
 r2.appendChild(ex2);r2.appendChild(im);root.appendChild(r2);root.appendChild(bm)}
 
 renderPractice();
+sync();
+window.addEventListener("online",sync);
+document.addEventListener("visibilitychange",function(){if(!document.hidden)sync()});
 })();
 </script>
 </body>
