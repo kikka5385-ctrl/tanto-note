@@ -156,6 +156,8 @@ function sel(opts,val,fn){var s=document.createElement("select");
 opts.forEach(function(o){var op=el("option",null,o[1]);op.value=o[0];if(o[0]===val)op.selected=true;s.appendChild(op)});
 s.onchange=function(){fn(s.value)};return s}
 function pairs(a){return a.map(function(x){return[x,x]})}
+function subjOpts(allLabel){var L=live();return [["all",allLabel+"("+L.length+"問)"]].concat(subjects().map(function(sj){return[sj,sj+"("+L.filter(function(q){return q.subj===sj}).length+"問)"]}))}
+function fieldOpts(sj,allLabel){var L=live().filter(function(q){return sj==="all"||q.subj===sj});return [["all",allLabel+"("+L.length+"問)"]].concat(fieldsOf(sj).map(function(f){return[f,f+"("+L.filter(function(q){return qf(q)===f}).length+"問)"]}))}
 function shuffle(a){for(var i=a.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1)),t=a[i];a[i]=a[j];a[j]=t}return a}
 function fmtDur(ms){ms=ms||0;if(ms<60000)return Math.round(ms/1000)+"秒";var m=Math.round(ms/60000);if(m<60)return m+"分";return Math.floor(m/60)+"時間"+(m%60?m%60+"分":"")}
 function ddays(o){return Math.round((dstart(Date.now())-dstart(o.last))/DAY)-INT[o.s]}
@@ -208,9 +210,9 @@ var mb=el("div","row");
 root.appendChild(mb);
 root.appendChild(el("p","meta",P.mode==="study"?"選んだ問題を、すべて1回正解するまで繰り返し出題します。":"過去に1回以上回答した問題から、ランダムに出題します。間違えても、その回の中で同じ問題はもう出ません。"));
 root.appendChild(el("label",null,"① 科目"));
-root.appendChild(sel([["all","ランダム(全科目)"]].concat(pairs(subjects())),P.subj,function(v){P.subj=v;P.field="all";renderPractice()}));
+root.appendChild(sel(subjOpts("ランダム(全科目)"),P.subj,function(v){P.subj=v;P.field="all";renderPractice()}));
 root.appendChild(el("label",null,"分野"));
-root.appendChild(sel([["all","ランダム(全分野)"]].concat(pairs(fieldsOf(P.subj))),P.field,function(v){P.field=v;renderPractice()}));
+root.appendChild(sel(fieldOpts(P.subj,"ランダム(全分野)"),P.field,function(v){P.field=v;renderPractice()}));
 root.appendChild(el("label",null,"② 問題数"));
 root.appendChild(sel([["10","10問"],["20","20問"],["30","30問"],["50","50問"],["all","選択範囲の全問"]],P.n,function(v){P.n=v;renderPractice()}));
 if(P.mode==="study"){root.appendChild(el("label",null,"出題の選び方"));
@@ -391,8 +393,8 @@ var fbar=el("div","row"),head=el("p","meta",""),box=el("div");
 function drawFilters(){fbar.textContent="";
 var si=el("input");si.type="search";si.placeholder="問題文・解説・科目・分野で検索";si.value=ML.q;si.setAttribute("aria-label","問題を検索");
 si.oninput=function(){ML.q=si.value;ML.lim=50;drawList(box,head)};fbar.appendChild(si);
-fbar.appendChild(sel([["all","全科目"]].concat(pairs(subjects())),ML.s,function(v){ML.s=v;ML.f="all";ML.lim=50;drawFilters();drawList(box,head)}));
-fbar.appendChild(sel([["all","全分野"]].concat(pairs(fieldsOf(ML.s))),ML.f,function(v){ML.f=v;ML.lim=50;drawList(box,head)}));
+fbar.appendChild(sel(subjOpts("全科目"),ML.s,function(v){ML.s=v;ML.f="all";ML.lim=50;drawFilters();drawList(box,head)}));
+fbar.appendChild(sel(fieldOpts(ML.s,"全分野"),ML.f,function(v){ML.f=v;ML.lim=50;drawList(box,head)}));
 fbar.appendChild(sel([["new","新しい順"],["subj","科目・分野順"],["acc","正答率が低い順"],["cnt","回答回数が多い順"],["unans","未回答が先"]],ML.o,function(v){ML.o=v;drawList(box,head)}))}
 drawFilters();root.appendChild(fbar);root.appendChild(head);root.appendChild(box);drawList(box,head);
 root.appendChild(el("h2",null,"同期(Googleスプレッドシート)"));
