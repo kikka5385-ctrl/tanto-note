@@ -140,7 +140,12 @@ if(!document.getElementById("s").hidden)renderStats()})
 function $(id){return document.getElementById(id)}
 function el(tag,cls,txt){var e=document.createElement(tag);if(cls)e.className=cls;if(txt!=null)e.textContent=txt;return e}
 function dayKey(t){var d=new Date(t);return d.getFullYear()+"-"+(d.getMonth()+1)+"-"+d.getDate()}
-function stat(qid){var a=0,c=0;D.logs.forEach(function(l){if(l.q===qid){a++;if(l.ok)c++}});return{a:a,c:c}}
+var FC={ref:null,n:-1,arr:[],map:{}};
+function firstOnly(){if(FC.ref===D.logs&&FC.n===D.logs.length)return FC.arr;
+var seen={},out=[],map={};
+D.logs.slice().sort(function(x,y){return x.t-y.t}).forEach(function(l){var k=l.q+"|"+dayKey(l.t);if(seen[k])return;seen[k]=1;out.push(l);var o=map[l.q]||(map[l.q]={a:0,c:0});o.a++;if(l.ok)o.c++});
+FC={ref:D.logs,n:D.logs.length,arr:out,map:map};return out}
+function stat(qid){firstOnly();return FC.map[qid]||{a:0,c:0}}
 function lastOk(qid){for(var i=D.logs.length-1;i>=0;i--){if(D.logs[i].q===qid)return D.logs[i].ok}return null}
 
 /* tabs */
@@ -187,12 +192,12 @@ var scope=scopeQs(),n=P.n==="all"?scope.length:parseInt(P.n,10),m=srs(),set;
 if(P.mode==="exam")set=shuffle(scope.filter(function(q){return m[q.id]})).slice(0,n);else set=pickSet(scope,n,P.how);
 if(!set.length)return;
 var t=Date.now(),ids=set.map(function(q){return q.id});
-R={mode:P.mode,qids:ids,queue:ids.slice(),cleared:{},wrong:{},again:{},sid:"S"+t+Math.random().toString(36).slice(2,5),t0:t,lastT:t,ms:0,n:0,ok:0,cur:null,stage:"q",shownAt:t,last:null,confirm:false};
+R={mode:P.mode,qids:ids,queue:ids.slice(),cleared:{},wrong:{},again:{},fa:{},sid:"S"+t+Math.random().toString(36).slice(2,5),t0:t,lastT:t,ms:0,n:0,ok:0,cur:null,stage:"q",shownAt:t,last:null,confirm:false};
 R.cur=R.queue.shift();renderPractice()}
 function answer(val){
 if(R.stage!=="q")return;
 var q=curQ(),ok=(val===q.ans),now=Date.now(),d=Math.min(Math.round((now-R.shownAt)/1000),300);
-var first=R.mode==="study"&&ok&&firstToday(q.id);
+var ft=firstToday(q.id),first=R.mode==="study"&&ok&&ft;if(ft)R.fa[q.id]=ok;
 R.last={ok:ok,val:val,d:d,t:now};R.n++;if(ok)R.ok++;if(!ok)R.wrong[q.id]=1;R.confirm=false;
 if(first){R.stage="a"}else{writeLog(q,ok,d,now,null);settle(q,ok,null);R.stage="c"}
 touch();renderPractice()}
@@ -242,7 +247,7 @@ p.appendChild(b2);root.appendChild(p);return}
 var q=curQ();
 if(!q){root.appendChild(el("p","empty","この問題は削除されました。"));var sk=el("button","btn","次へ");sk.onclick=next;root.appendChild(sk);return}
 var st=stat(q.id),card=el("div","q");
-card.appendChild(el("div","meta",q.subj+(q.f?" / "+q.f:"")+(R.again[q.id]?"　再出題":"")+"　この問題の正答 "+st.c+"/"+st.a+"回"));
+card.appendChild(el("div","meta",q.subj+(q.f?" / "+q.f:"")+(R.again[q.id]?"　再出題":"")+"　この問題の正答(1回目のみ) "+st.c+"/"+st.a+"回"));
 card.appendChild(el("p","stmt",q.text));
 var ans=el("div","ans");
 [[true,"○"],[false,"×"]].forEach(function(o){var b=el("button",null,o[1]);b.setAttribute("aria-label",o[0]?"正しい":"誤り");
@@ -273,13 +278,15 @@ var nx=el("button","btn",R.queue.length?"次の問題":(R.mode==="exam"?"結果�
 root.appendChild(card)}
 function renderResult(root){
 root.appendChild(el("h2",null,"この回の結果"));
+var ex=R.mode==="exam",fk=Object.keys(R.fa),fok=fk.filter(function(k){return R.fa[k]}).length;
+var n1=ex?R.n:fk.length,ok1=ex?R.ok:fok;
 var g=el("div","grid");
-[[R.n,"回答数"],[pct(R.ok,R.n)+"%","正答率"],[fmtDur(R.ms),"学習時間"]].forEach(function(x){var s=el("div","stat");s.appendChild(el("b",null,String(x[0])));s.appendChild(el("span",null,x[1]));g.appendChild(s)});
+[[n1,ex?"回答数":"1回目の回答数"],[n1?pct(ok1,n1)+"%":"—",ex?"正答率":"正答率(1回目のみ)"],[fmtDur(R.ms),"学習時間"]].forEach(function(x){var s=el("div","stat");s.appendChild(el("b",null,String(x[0])));s.appendChild(el("span",null,x[1]));g.appendChild(s)});
 root.appendChild(g);
-if(R.mode==="study")root.appendChild(el("p","meta","クリアした問題 "+Object.keys(R.cleared).length+" / "+R.qids.length+"問"));
-var ws=Object.keys(R.wrong);
-root.appendChild(el("h2",null,"間違えた問題"));
-if(!ws.length)root.appendChild(el("p","empty","間違えた問題はありませんでした。"));
+if(!ex)root.appendChild(el("p","meta","クリアした問題 "+Object.keys(R.cleared).length+" / "+R.qids.length+"問・繰り返しを含む回答 "+R.n+"回。正答率は、問題ごとにその日1回目の回答だけで集計しています。"));
+var ws=ex?Object.keys(R.wrong):fk.filter(function(k){return !R.fa[k]});
+root.appendChild(el("h2",null,ex?"間違えた問題":"1回目に間違えた問題"));
+if(!ws.length)root.appendChild(el("p","empty",(!ex&&!fk.length)?"この回の問題は、すべて今日すでに回答済みのため、1回目の成績はありません。":"間違えた問題はありませんでした。"));
 ws.forEach(function(id){var q=D.qs.filter(function(x){return x.id===id})[0];if(!q)return;
 var it=el("div","item"),sp=el("span");sp.appendChild(el("div",null,"["+q.subj+"] "+q.text));
 sp.appendChild(el("div","meta","正答は"+(q.ans?"○":"×")+"。"+(q.exp||"")));it.appendChild(sp);root.appendChild(it)});
@@ -290,25 +297,27 @@ function pct(c,a){return a?Math.round(c/a*100):0}
 function barRow(root,label,k,n){var b=el("div","bar");b.appendChild(el("i",null,label));var t=el("div");var u=el("u");u.style.width=pct(k,n)+"%";t.appendChild(u);b.appendChild(t);b.appendChild(el("em",null,pct(k,n)+"%("+k+"/"+n+")"));root.appendChild(b)}
 function drawDays(root,arr){var days=el("div","days"),mx=1;arr.forEach(function(x){if(x[1]>mx)mx=x[1]});
 arr.forEach(function(x){var col=el("div");col.appendChild(el("div",null,String(x[1])));var u=el("u");u.style.height=Math.round(x[1]/mx*56)+"px";col.appendChild(u);col.appendChild(el("div",null,x[0]));days.appendChild(col)});root.appendChild(days)}
+function sessFirst(F,x){var L=F.filter(function(l){return l.t>=x.t0&&l.t<=x.t1}),k=L.filter(function(l){return l.ok}).length;return "回答"+x.n+"回・1回目の正答 "+k+"/"+L.length}
 function renderStats(){
 var root=$("s");root.textContent="";
-var a=D.logs.length,c=D.logs.filter(function(l){return l.ok}).length;
+var a=D.logs.length,F=firstOnly(),fc=F.filter(function(l){return l.ok}).length;
 var tk=dayKey(Date.now()),today=D.logs.filter(function(l){return dayKey(l.t)===tk}).length;
 var m=srs(),dn=live().filter(function(q){return isDue(m,q.id)}).length;
 function grid(items){var g=el("div","grid");items.forEach(function(x){var s=el("div","stat");s.appendChild(el("b",null,String(x[0])));s.appendChild(el("span",null,x[1]));g.appendChild(s)});root.appendChild(g)}
-grid([[a,"累計回答"],[pct(c,a)+"%","正答率"],[today,"今日の回答"]]);
+grid([[a,"累計回答"],[pct(fc,F.length)+"%","正答率(1回目のみ)"],[today,"今日の回答"]]);
 var tot=0,tms=0;D.sess.forEach(function(x){tot+=x.ms||0;if(dayKey(x.t0)===tk)tms+=x.ms||0});
 grid([[fmtDur(tms),"今日の学習時間"],[fmtDur(tot),"累計学習時間"],[D.sess.length,"学習した回数"]]);
 var ds=D.logs.filter(function(l){return l.d!=null});
 if(ds.length){var sm=0;ds.forEach(function(l){sm+=l.d});root.appendChild(el("p","meta","平均回答時間(問題を表示してから回答するまで): "+Math.round(sm/ds.length)+"秒"))}
 root.appendChild(el("p","meta","今日の復習の対象: "+dn+"問"));
 if(!a){root.appendChild(el("p","empty","まだ回答がありません。「演習」で問題を解くと、ここに記録が表示されます。"));return}
-root.appendChild(el("h2",null,"科目別の正答率"));
-subjects().forEach(function(s){var L=D.logs.filter(function(l){return l.s===s});barRow(root,s,L.filter(function(l){return l.ok}).length,L.length)});
-root.appendChild(el("h2",null,"分野別の正答率"));
+root.appendChild(el("p","meta","正答率・科目別・分野別・間違いが多い問題は、問題ごとにその日1回目の回答だけで集計しています(対象 "+F.length+"回)。累計回答・今日の回答・直近7日の回答数は、繰り返しを含む回数です。"));
+root.appendChild(el("h2",null,"科目別の正答率(1回目のみ)"));
+subjects().forEach(function(s){var L=F.filter(function(l){return l.s===s});barRow(root,s,L.filter(function(l){return l.ok}).length,L.length)});
+root.appendChild(el("h2",null,"分野別の正答率(1回目のみ)"));
 var qm={};D.qs.forEach(function(q){qm[q.id]=q});
 var fm={},fk=[];
-D.logs.forEach(function(l){var q=qm[l.q],key=l.s+" / "+(q?qf(q):"未分類");if(!fm[key]){fm[key]={k:0,n:0};fk.push(key)}fm[key].n++;if(l.ok)fm[key].k++});
+F.forEach(function(l){var q=qm[l.q],key=l.s+" / "+(q?qf(q):"未分類");if(!fm[key]){fm[key]={k:0,n:0};fk.push(key)}fm[key].n++;if(l.ok)fm[key].k++});
 fk.sort().forEach(function(k){barRow(root,k,fm[k].k,fm[k].n)});
 var cnt=[],mins=[];
 for(var i=6;i>=0;i--){var d=new Date();d.setDate(d.getDate()-i);var k2=dayKey(d.getTime()),lb=d.getMonth()+1+"/"+d.getDate();
@@ -318,8 +327,8 @@ root.appendChild(el("h2",null,"直近7日の回答数"));drawDays(root,cnt);
 root.appendChild(el("h2",null,"直近7日の学習時間(分)"));drawDays(root,mins);
 if(D.sess.length){root.appendChild(el("h2",null,"最近の学習"));
 D.sess.slice().sort(function(x,y){return y.t0-x.t0}).slice(0,5).forEach(function(x){
-var it=el("div","item");it.appendChild(el("span",null,new Date(x.t0).toLocaleString("ja-JP",{month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit"})+"　"+(x.m==="x"?"実践モード":"反復学習")+"　回答"+x.n+"問・正解"+x.ok+"問・"+fmtDur(x.ms)));root.appendChild(it)})}
-root.appendChild(el("h2",null,"間違いが多い問題"));
+var it=el("div","item");it.appendChild(el("span",null,new Date(x.t0).toLocaleString("ja-JP",{month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit"})+"　"+(x.m==="x"?"実践モード":"反復学習")+"　"+(x.m==="x"?"回答"+x.n+"問・正解"+x.ok+"問":sessFirst(F,x))+"・"+fmtDur(x.ms)));root.appendChild(it)})}
+root.appendChild(el("h2",null,"間違いが多い問題(1回目のみ)"));
 var w=live().map(function(q){var s=stat(q.id);return{q:q,w:s.a-s.c,a:s.a}}).filter(function(x){return x.w>0}).sort(function(x,y){return y.w-x.w}).slice(0,5);
 if(!w.length)root.appendChild(el("p","empty","間違えた問題はまだありません。"));
 w.forEach(function(x){var it=el("div","item");it.appendChild(el("span",null,"["+x.q.subj+"] "+x.q.text));it.appendChild(el("span",null,x.w+"/"+x.a+"回誤答"));it.lastChild.style.flex="0 0 auto";it.lastChild.style.color="var(--ng)";root.appendChild(it)})}
@@ -338,8 +347,7 @@ if(add){save();schedule()}
 return{add:add,dup:dup,bad:bad}}
 function drawList(box,head){
 box.textContent="";
-var all=live(),t=ML.q.trim().toLowerCase(),A={};
-D.logs.forEach(function(l){var o=A[l.q]||(A[l.q]={a:0,c:0});o.a++;if(l.ok)o.c++});
+var all=live(),t=ML.q.trim().toLowerCase();firstOnly();var A=FC.map;
 var L=all.filter(function(q){
 if(ML.s!=="all"&&q.subj!==ML.s)return false;
 if(ML.f!=="all"&&qf(q)!==ML.f)return false;
@@ -356,7 +364,7 @@ head.textContent="該当 "+L.length+"問 / 全 "+all.length+"問";
 if(!L.length)box.appendChild(el("p","empty","条件に合う問題がありません。"));
 L.slice(0,ML.lim).forEach(function(q){var it=el("div","item"),sp=el("span"),o=A[q.id];
 sp.appendChild(el("div",null,"["+q.subj+(q.f?" / "+q.f:"")+"] "+q.text+"("+(q.ans?"○":"×")+")"));
-sp.appendChild(el("div","meta",o?"回答 "+o.a+"回・正答率 "+pct(o.c,o.a)+"%":"未回答"));it.appendChild(sp);
+sp.appendChild(el("div","meta",o?"回答 "+o.a+"日・正答率 "+pct(o.c,o.a)+"%(各日1回目のみ)":"未回答"));it.appendChild(sp);
 var d=el("button","btn sub sm","削除");d.onclick=function(){if(d.dataset.c!=="1"){d.dataset.c="1";d.textContent="本当に削除";return}
 q.del=true;q.u=Date.now();save();schedule();drawList(box,head)};it.appendChild(d);box.appendChild(it)});
 if(L.length>ML.lim){var mo=el("button","btn sub sm","さらに表示");mo.onclick=function(){ML.lim+=50;drawList(box,head)};box.appendChild(mo)}}
@@ -395,7 +403,7 @@ var si=el("input");si.type="search";si.placeholder="問題文・解説・科目�
 si.oninput=function(){ML.q=si.value;ML.lim=50;drawList(box,head)};fbar.appendChild(si);
 fbar.appendChild(sel(subjOpts("全科目"),ML.s,function(v){ML.s=v;ML.f="all";ML.lim=50;drawFilters();drawList(box,head)}));
 fbar.appendChild(sel(fieldOpts(ML.s,"全分野"),ML.f,function(v){ML.f=v;ML.lim=50;drawList(box,head)}));
-fbar.appendChild(sel([["new","新しい順"],["subj","科目・分野順"],["acc","正答率が低い順"],["cnt","回答回数が多い順"],["unans","未回答が先"]],ML.o,function(v){ML.o=v;drawList(box,head)}))}
+fbar.appendChild(sel([["new","新しい順"],["subj","科目・分野順"],["acc","正答率が低い順"],["cnt","回答日数が多い順"],["unans","未回答が先"]],ML.o,function(v){ML.o=v;drawList(box,head)}))}
 drawFilters();root.appendChild(fbar);root.appendChild(head);root.appendChild(box);drawList(box,head);
 root.appendChild(el("h2",null,"同期(Googleスプレッドシート)"));
 var su=el("input");su.type="text";su.style.width="100%";su.value=S.url||"";su.placeholder="https://script.google.com/macros/s/.../exec";su.setAttribute("aria-label","同期用URL");
