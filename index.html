@@ -26,6 +26,8 @@ button:focus-visible,select:focus-visible,textarea:focus-visible,input:focus-vis
 details{background:var(--sf);border:1px solid var(--ln);border-radius:6px;padding:6px 10px;margin-bottom:8px}
 summary{cursor:pointer;padding:4px 0}
 .mrow{margin-bottom:12px}
+.fsub{padding:6px 0 0 12px}
+summary .mrow{margin-bottom:2px;display:inline-block;width:calc(100% - 24px);vertical-align:top}
 .mbar{display:flex;height:12px;border:1px solid var(--ln);border-radius:6px;overflow:hidden;margin:2px 0}
 .mbar u{display:block;height:100%}
 .stk{display:flex;align-items:flex-end;gap:2px;height:150px;margin-bottom:8px}
@@ -131,6 +133,9 @@ a.qs.concat(b.qs).forEach(function(q){var o=qm[q.id];if(!o||(q.u||0)>(o.u||0))qm
 return{qs:Object.keys(qm).map(function(k){return qm[k]}),logs:Object.keys(lm).map(function(k){return lm[k]}).sort(function(x,y){return x.t-y.t}),sess:Object.keys(sm).map(function(k){return sm[k]}).sort(function(x,y){return x.t0-y.t0})}}
 var SK="shiho-tanto-sync",S={url:"",token:"",last:0},syncing=false,timer=null,note="";
 try{var sr=localStorage.getItem(SK);if(sr)S=JSON.parse(sr)}catch(e){}
+var UK="shiho-tanto-ui",UI={forder:"name"};
+try{var ur=localStorage.getItem(UK);if(ur)UI=Object.assign(UI,JSON.parse(ur))}catch(e){}
+function saveUI(){try{localStorage.setItem(UK,JSON.stringify(UI))}catch(e){}}
 function saveS(){try{localStorage.setItem(SK,JSON.stringify(S))}catch(e){}}
 function setNote(m){note=m;var n=document.getElementById("syncnote");if(n)n.textContent=m}
 function schedule(){if(!S.url||!S.token)return;clearTimeout(timer);timer=setTimeout(sync,3000)}
@@ -176,11 +181,19 @@ function colorOf(sj){var i=subjects().indexOf(sj);return i<0?"#8a8a8a":PAL[i%PAL
 function fkey(q){return q.subj+"\u0001"+qf(q)}
 function nsel(S){return Object.keys(S).length}
 function inSel(q,S,F){return (!nsel(S)||!!S[q.subj])&&(!nsel(F)||!!F[fkey(q)])}
-function subjOpts(){var L=live();return subjects().map(function(sj){return{v:sj,s:sj,t:sj+"("+L.filter(function(q){return q.subj===sj}).length+"問)"}})}
-function fieldOpts(S){var m={},o=[];
-live().forEach(function(q){if(nsel(S)&&!S[q.subj])return;var k=fkey(q);if(!m[k]){m[k]={v:k,s:q.subj+" / "+qf(q),n:0,sj:q.subj};o.push(m[k])}m[k].n++});
-var si=subjects();o.sort(function(a,b){return (si.indexOf(a.sj)-si.indexOf(b.sj))||a.s.localeCompare(b.s,"ja")});
-o.forEach(function(x){x.t=x.s+"("+x.n+"問)"});return o}
+function subjOpts(st){var L=live(),mm=st?srs():null,top=INT.length-1;
+return subjects().map(function(sj){var qs=L.filter(function(q){return q.subj===sj}),u0=0,mt=0;
+if(mm)qs.forEach(function(q){var r=mm[q.id];if(!r)u0++;else if(r.s>=top)mt++});
+return{v:sj,s:sj,t:sj+"("+qs.length+"問"+(mm?"・未回答"+u0+"・習得済み"+mt:"")+")"}})}
+function fieldOpts(S,st){var m={},o=[],mm=st?srs():null,top=INT.length-1;
+live().forEach(function(q){if(nsel(S)&&!S[q.subj])return;var k=fkey(q);
+if(!m[k]){m[k]={v:k,s:q.subj+" / "+qf(q),f:qf(q),n:0,u0:0,mt:0,sj:q.subj,reg:Infinity};o.push(m[k])}
+var x=m[k];x.n++;if((q.u||0)<x.reg)x.reg=q.u||0;
+if(mm){var r=mm[q.id];if(!r)x.u0++;else if(r.s>=top)x.mt++}});
+var si=subjects(),f=UI.forder;
+o.sort(function(a,b){if(f==="old"&&a.reg!==b.reg)return a.reg-b.reg;if(f==="new"&&a.reg!==b.reg)return b.reg-a.reg;
+return (si.indexOf(a.sj)-si.indexOf(b.sj))||a.s.localeCompare(b.s,"ja")});
+o.forEach(function(x){x.t=x.s+"("+x.n+"問"+(mm?"・未回答"+x.u0+"・習得済み"+x.mt:"")+")"});return o}
 function cleanSel(set,opts){var ok={};opts.forEach(function(o){ok[o.v]=1});Object.keys(set).forEach(function(k){if(!ok[k])delete set[k]})}
 function prune(S,F){if(!nsel(S))return;Object.keys(F).forEach(function(k){if(!S[k.split("\u0001")[0]])delete F[k]})}
 function multiPick(id,title,allLabel,opts,set,onchg){
@@ -247,24 +260,28 @@ function renderPractice(){
 var root=$("p");root.textContent="";
 if(!R)renderSetup(root);else if(R.stage==="res")renderResult(root);else renderRun(root)}
 function renderSetup(root){
+var so=subjOpts(true);cleanSel(P.subs,so);
+var fo=fieldOpts(P.subs,true);cleanSel(P.flds,fo);
+var m=srs(),sc=scopeQs(),dn=0,tm=0,nn=0,an=0,mtn=0,top=INT.length-1;
+sc.forEach(function(q){var o=m[q.id];if(!o){nn++;return}an++;var dd=ddays(o);if(dd>=0)dn++;else if(dd===-1)tm++;if(o.s>=top)mtn++});
 var mb=el("div","row");
 [["study","反復学習"],["review","復習"],["exam","実践モード"]].forEach(function(x){var b=el("button","btn"+(P.mode===x[0]?"":" sub"),x[1]);b.onclick=function(){P.mode=x[0];renderPractice()};mb.appendChild(b)});
 root.appendChild(mb);
 var ds={study:"選んだ問題を、すべて1回正解するまで繰り返し出題します。",review:"復習の期限が来た問題だけを出題します。すべて1回正解するまで繰り返します。",exam:"過去に1回以上回答した問題から、ランダムに出題します。間違えても、その回の中で同じ問題はもう出ません。"};
 root.appendChild(el("p","meta",ds[P.mode]));
+if(P.mode==="review"){var rb=el("div","grid");rb.style.gridTemplateColumns="repeat(2,1fr)";
+[[dn,"今日までに期限が来た問題"],[tm,"明日期限が来る問題"]].forEach(function(x){var st=el("div","stat");st.appendChild(el("b",null,x[0]+"問"));st.appendChild(el("span",null,x[1]));rb.appendChild(st)});
+root.appendChild(rb);root.appendChild(el("p","meta","下で選んだ科目・分野の範囲で数えています(選ばなければ全部)。"))}
 root.appendChild(el("label",null,"① 科目・分野(複数選べます。選ばなければ全部が対象です)"));
-var so=subjOpts();cleanSel(P.subs,so);
 root.appendChild(multiPick("ps","科目","ランダム(全科目)",so,P.subs,function(){prune(P.subs,P.flds);renderPractice()}));
-var fo=fieldOpts(P.subs);cleanSel(P.flds,fo);
 root.appendChild(multiPick("pf","分野","ランダム(全分野)",fo,P.flds,function(){renderPractice()}));
+root.appendChild(sel([["name","分野の並び順: 名前順"],["old","分野の並び順: 登録が古い順"],["new","分野の並び順: 登録が新しい順"]],UI.forder,function(v){UI.forder=v;saveUI();renderPractice()}));
 root.appendChild(el("label",null,"② 問題数"));
 root.appendChild(sel([["10","10問"],["20","20問"],["30","30問"],["50","50問"],["all","選択範囲の全問"]],P.n,function(v){P.n=v;renderPractice()}));
 if(P.mode==="study"){root.appendChild(el("label",null,"出題の選び方"));
 root.appendChild(sel([["auto","おまかせ(復習の期限が来た問題と未回答を優先)"],["random","ランダム"]],P.how,function(v){P.how=v;renderPractice()}))}
-var m=srs(),sc=scopeQs(),dn=0,nn=0,an=0;
-sc.forEach(function(q){var o=m[q.id];if(!o)nn++;else{an++;if(isDue(m,q.id))dn++}});
 var cnt=P.mode==="exam"?an:(P.mode==="review"?dn:sc.length),want=P.n==="all"?cnt:Math.min(parseInt(P.n,10),cnt);
-var info=P.mode==="exam"?"選択範囲のうち回答済みの問題: "+an+"問。今回の出題: "+want+"問":(P.mode==="review"?"選択範囲のうち、復習の期限が来た問題: "+dn+"問。今回の出題: "+want+"問":"選択範囲: "+sc.length+"問(復習の期限が来た問題 "+dn+"問 / 未回答 "+nn+"問)。今回の出題: "+want+"問");
+var info=P.mode==="exam"?"選択範囲のうち回答済みの問題: "+an+"問。今回の出題: "+want+"問":(P.mode==="review"?"選択範囲のうち、復習の期限が来た問題: "+dn+"問。今回の出題: "+want+"問":"選択範囲: "+sc.length+"問(復習の期限が来た問題 "+dn+"問 / 未回答 "+nn+"問 / 習得済み "+mtn+"問)。今回の出題: "+want+"問");
 var im=el("p","meta",info);im.style.marginTop="12px";root.appendChild(im);
 var go=el("button","btn","③ 回答を始める");go.disabled=!want;go.onclick=startSess;root.appendChild(go);
 if(!want)root.appendChild(el("p","empty",P.mode==="exam"?"回答済みの問題がまだありません。先に反復学習で問題を解いてください。":(P.mode==="review"?"復習の期限が来ている問題はありません。":"この条件に当てはまる問題がありません。")))}
@@ -365,14 +382,13 @@ var bar=el("div","stkb");
 ser.forEach(function(sj){var v=b[key][sj]||0;if(!v)return;var seg=el("u");seg.style.height=Math.max(1,Math.round(v/mx*H))+"px";seg.style.background=colorOf(sj);bar.appendChild(seg)});
 col.appendChild(bar);col.appendChild(el("div","stkl",i%step===0?b.label:""));wrap.appendChild(col)});
 root.appendChild(wrap)}
-function masterRows(root,groups){var m=srs(),top=INT.length-1;
-groups.forEach(function(g){var n=g.qs.length;if(!n)return;var u=0,mt=0;
-g.qs.forEach(function(q){var o=m[q.id];if(!o)u++;else if(o.s>=top)mt++});
-var ln=n-u-mt,row=el("div","mrow");row.appendChild(el("div",null,g.label+"("+n+"問)"));
+function masterRow(label,qs,m){var n=qs.length;if(!n)return null;var top=INT.length-1,u=0,mt=0;
+qs.forEach(function(q){var o=m[q.id];if(!o)u++;else if(o.s>=top)mt++});
+var ln=n-u-mt,row=el("div","mrow");row.appendChild(el("div",null,label+"("+n+"問)"));
 var bar=el("div","mbar");[[mt,"var(--ok)"],[ln,"var(--ac)"],[u,"var(--ln)"]].forEach(function(x){if(!x[0])return;var seg=el("u");seg.style.width=(x[0]/n*100)+"%";seg.style.background=x[1];bar.appendChild(seg)});
 row.appendChild(bar);
 row.appendChild(el("div","meta","習得済み "+mt+"問("+pct(mt,n)+"%)・学習中 "+ln+"問("+pct(ln,n)+"%)・未回答 "+u+"問("+pct(u,n)+"%)"));
-root.appendChild(row)})}
+return row}
 function drawAct(act){act.textContent="";
 var d=actData(ST.range),ser=subjects().slice();
 Object.keys(d.tc).concat(Object.keys(d.tm)).forEach(function(sj){if(ser.indexOf(sj)<0)ser.push(sj)});
@@ -409,10 +425,13 @@ var fm={},fk=[];
 F.forEach(function(l){var q=qm[l.q],key=l.s+" / "+(q?qf(q):"未分類");if(!fm[key]){fm[key]={k:0,n:0};fk.push(key)}fm[key].n++;if(l.ok)fm[key].k++});
 fk.sort().forEach(function(k){barRow(root,k,fm[k].k,fm[k].n)});
 root.appendChild(el("h2",null,"科目別の習得状況"));
-root.appendChild(el("p","meta","習得済み(緑)は、復習の間隔が最大の"+INT[INT.length-1]+"日に達している問題です。学習中(青)は回答済みでまだ達していない問題、灰色は未回答の問題です。"));
-masterRows(root,subjects().map(function(sj){return{label:sj,qs:live().filter(function(q){return q.subj===sj})}}));
-root.appendChild(el("h2",null,"分野別の習得状況"));
-masterRows(root,fieldOpts({}).map(function(o){return{label:o.s,qs:live().filter(function(q){return fkey(q)===o.v})}}));
+root.appendChild(el("p","meta","習得済み(緑)は、復習の間隔が最大の"+INT[INT.length-1]+"日に達している問題です。学習中(青)は回答済みでまだ達していない問題、灰色は未回答の問題です。科目をタップすると、分野別の習得状況が開きます。"));
+subjects().forEach(function(sj){var qs=live().filter(function(q){return q.subj===sj});if(!qs.length)return;
+var det=el("details"),id="mst:"+sj;det.open=!!OPEN[id];det.ontoggle=function(){OPEN[id]=det.open};
+var sm=el("summary");sm.appendChild(masterRow(sj,qs,m));det.appendChild(sm);
+var S1={};S1[sj]=true;var inner=el("div","fsub");
+fieldOpts(S1).forEach(function(o){var r=masterRow(o.f,live().filter(function(q){return fkey(q)===o.v}),m);if(r)inner.appendChild(r)});
+det.appendChild(inner);root.appendChild(det)});
 root.appendChild(el("h2",null,"回答数と学習時間"));
 var ar=el("div");
 function drawRange(){ar.textContent="";var row=el("div","row");
@@ -513,7 +532,8 @@ fbar.appendChild(r1);
 var so=subjOpts();cleanSel(ML.subs,so);
 fbar.appendChild(multiPick("ms","科目","全科目",so,ML.subs,function(){prune(ML.subs,ML.flds);ML.sel={};ML.lim=50;drawFilters();drawList(box,head)}));
 var fo=fieldOpts(ML.subs);cleanSel(ML.flds,fo);
-fbar.appendChild(multiPick("mf","分野","全分野",fo,ML.flds,function(){ML.sel={};ML.lim=50;drawFilters();drawList(box,head)}))}
+fbar.appendChild(multiPick("mf","分野","全分野",fo,ML.flds,function(){ML.sel={};ML.lim=50;drawFilters();drawList(box,head)}));
+var fs2=sel([["name","分野の並び順: 名前順"],["old","分野の並び順: 登録が古い順"],["new","分野の並び順: 登録が新しい順"]],UI.forder,function(v){UI.forder=v;saveUI();drawFilters()});fs2.style.marginBottom="8px";fbar.appendChild(fs2)}
 drawFilters();root.appendChild(fbar);root.appendChild(head);root.appendChild(box);drawList(box,head);
 root.appendChild(el("h2",null,"同期(Googleスプレッドシート)"));
 var su=el("input");su.type="text";su.style.width="100%";su.value=S.url||"";su.placeholder="https://script.google.com/macros/s/.../exec";su.setAttribute("aria-label","同期用URL");
