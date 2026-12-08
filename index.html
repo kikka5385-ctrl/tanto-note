@@ -107,14 +107,18 @@ function live(){return D.qs.filter(function(q){return !q.del})}
 function qf(q){return q.f||"未分類"}
 function subjects(){var a=BASE.slice();live().forEach(function(q){if(q.subj&&a.indexOf(q.subj)<0)a.push(q.subj)});return a}
 function fieldsOf(sj){var a=[];live().forEach(function(q){if((sj==="all"||q.subj===sj)&&a.indexOf(qf(q))<0)a.push(qf(q))});return a}
-var DAY=86400000,INT=[1,2,4,7,14,30,60];
+var DAY=86400000,INT=[1,2,4,7,14,30,60,120],MAST=6,GATE_FROM=1796721221571;
+var FZ={};
+function effInt(id,st){var f=FZ[id];if(f===undefined){var h=0,k=String(id);for(var i=0;i<k.length;i++)h=(h*31+k.charCodeAt(i))|0;f=FZ[id]=0.85+(Math.abs(h)%31)/100}
+return Math.max(1,Math.round(INT[st]*f))}
 function dstart(t){var d=new Date(t);d.setHours(0,0,0,0);return d.getTime()}
 function srs(){var m={},seen={};D.logs.slice().sort(function(x,y){return x.t-y.t}).forEach(function(l){
 var k=l.q+"|"+dayKey(l.t);if(seen[k])return;seen[k]=1;
-var o=m[l.q]||{s:0,last:0};
-if(!l.ok||l.c===1)o.s=0;else o.s=Math.min(o.s+(l.c===3?2:1),INT.length-1);
+var o=m[l.q]||{s:0,last:0,id:l.q};
+if(!l.ok||l.c===1)o.s=0;
+else{var ns=o.s+(l.c===3?2:1);if(l.t>=GATE_FROM&&o.s<=MAST-2&&ns>=MAST)ns=MAST-1;o.s=Math.min(ns,INT.length-1)}
 o.last=l.t;m[l.q]=o});return m}
-function isDue(m,id){var o=m[id];return !!o&&Math.round((dstart(Date.now())-dstart(o.last))/DAY)>=INT[o.s]}
+function isDue(m,id){var o=m[id];return !!o&&Math.round((dstart(Date.now())-dstart(o.last))/DAY)>=effInt(id,o.s)}
 function parseTable(txt){var d=txt.indexOf("\t")>=0?"\t":",";var rows=[],row=[],c="",q=false;
 for(var i=0;i<txt.length;i++){var ch=txt[i];
 if(q){if(ch==='"'){if(txt[i+1]==='"'){c+='"';i++}else q=false}else c+=ch}
@@ -181,11 +185,11 @@ function colorOf(sj){var i=subjects().indexOf(sj);return i<0?"#8a8a8a":PAL[i%PAL
 function fkey(q){return q.subj+"\u0001"+qf(q)}
 function nsel(S){return Object.keys(S).length}
 function inSel(q,S,F){return (!nsel(S)||!!S[q.subj])&&(!nsel(F)||!!F[fkey(q)])}
-function subjOpts(st){var L=live(),mm=st?srs():null,top=INT.length-1;
+function subjOpts(st){var L=live(),mm=st?srs():null,top=MAST;
 return subjects().map(function(sj){var qs=L.filter(function(q){return q.subj===sj}),u0=0,mt=0;
 if(mm)qs.forEach(function(q){var r=mm[q.id];if(!r)u0++;else if(r.s>=top)mt++});
 return{v:sj,s:sj,t:sj+"("+qs.length+"問"+(mm?"・未回答"+u0+"・習得済み"+mt:"")+")"}})}
-function fieldOpts(S,st){var m={},o=[],mm=st?srs():null,top=INT.length-1;
+function fieldOpts(S,st){var m={},o=[],mm=st?srs():null,top=MAST;
 live().forEach(function(q){if(nsel(S)&&!S[q.subj])return;var k=fkey(q);
 if(!m[k]){m[k]={v:k,s:q.subj+" / "+qf(q),f:qf(q),n:0,u0:0,mt:0,sj:q.subj,reg:Infinity};o.push(m[k])}
 var x=m[k];x.n++;if((q.u||0)<x.reg)x.reg=q.u||0;
@@ -211,7 +215,7 @@ lb.appendChild(cb);lb.appendChild(el("span",null,o.t));box.appendChild(lb)});
 det.appendChild(box);setTimeout(function(){box.scrollTop=SCR[id]||0},0);return det}
 function shuffle(a){for(var i=a.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1)),t=a[i];a[i]=a[j];a[j]=t}return a}
 function fmtDur(ms){ms=ms||0;if(ms<60000)return Math.round(ms/1000)+"秒";var m=Math.round(ms/60000);if(m<60)return m+"分";return Math.floor(m/60)+"時間"+(m%60?m%60+"分":"")}
-function ddays(o){return Math.round((dstart(Date.now())-dstart(o.last))/DAY)-INT[o.s]}
+function ddays(o){return Math.round((dstart(Date.now())-dstart(o.last))/DAY)-effInt(o.id,o.s)}
 function firstToday(id){var k=dayKey(Date.now());return !D.logs.some(function(l){return l.q===id&&dayKey(l.t)===k})}
 function scopeQs(){return live().filter(function(q){return inSel(q,P.subs,P.flds)})}
 function pickSet(scope,n,how){
@@ -247,11 +251,11 @@ R.cur=R.queue.shift();renderPractice()}
 function answer(val){
 if(R.stage!=="q")return;
 var q=curQ(),ok=(val===q.ans),now=Date.now(),d=Math.min(Math.round((now-R.shownAt)/1000),300);
-var ft=firstToday(q.id),first=R.mode==="study"&&ok&&ft;if(ft)R.fa[q.id]=ok;
+var ft=firstToday(q.id),first=R.mode==="study"&&ft;if(ft)R.fa[q.id]=ok;
 R.last={ok:ok,val:val,d:d,t:now};R.n++;if(ok)R.ok++;if(!ok)R.wrong[q.id]=1;R.confirm=false;
 if(first){R.stage="a"}else{writeLog(q,ok,d,now,null);settle(q,ok,null);R.stage="c"}
 touch();renderPractice()}
-function conf(c){var q=curQ(),L=R.last;writeLog(q,true,L.d,L.t,c);settle(q,true,c);L.c=c;R.stage="c";touch();renderPractice()}
+function conf(c){var q=curQ(),L=R.last;writeLog(q,L.ok,L.d,L.t,c);settle(q,L.ok,c);L.c=c;R.stage="c";touch();renderPractice()}
 function next(){R.confirm=false;touch();
 if(!R.queue.length){if(R.mode==="exam")finish();else{R.stage="end";R.cur=null;renderPractice()}return}
 R.cur=R.queue.shift();R.shownAt=Date.now();R.stage="q";R.last=null;renderPractice()}
@@ -262,7 +266,7 @@ if(!R)renderSetup(root);else if(R.stage==="res")renderResult(root);else renderRu
 function renderSetup(root){
 var so=subjOpts(true);cleanSel(P.subs,so);
 var fo=fieldOpts(P.subs,true);cleanSel(P.flds,fo);
-var m=srs(),sc=scopeQs(),dn=0,tm=0,nn=0,an=0,mtn=0,top=INT.length-1;
+var m=srs(),sc=scopeQs(),dn=0,tm=0,nn=0,an=0,mtn=0,top=MAST;
 sc.forEach(function(q){var o=m[q.id];if(!o){nn++;return}an++;var dd=ddays(o);if(dd>=0)dn++;else if(dd===-1)tm++;if(o.s>=top)mtn++});
 var mb=el("div","row");
 [["study","反復学習"],["review","復習"],["exam","実践モード"]].forEach(function(x){var b=el("button","btn"+(P.mode===x[0]?"":" sub"),x[1]);b.onclick=function(){P.mode=x[0];renderPractice()};mb.appendChild(b)});
@@ -307,29 +311,27 @@ card.appendChild(el("div","meta",q.subj+(q.f?" / "+q.f:"")+(R.again[q.id]?"　�
 card.appendChild(el("p","stmt",q.text));
 var ans=el("div","ans");
 [[true,"○"],[false,"×"]].forEach(function(o){var b=el("button",null,o[1]);b.setAttribute("aria-label",o[0]?"正しい":"誤り");
-if(R.stage!=="q"){b.disabled=true;if(R.last&&R.last.val===o[0])b.style.borderColor=R.last.ok?"var(--ok)":"var(--ng)"}
+if(R.stage!=="q"){b.disabled=true;if(R.last&&R.last.val===o[0])b.style.borderColor=(R.stage==="a")?"var(--ac)":(R.last.ok?"var(--ok)":"var(--ng)")}
 else b.onclick=function(){answer(o[0])};
 ans.appendChild(b)});
 card.appendChild(ans);
-if(R.stage!=="q"){
-var L=R.last,res=el("div","res "+(L.ok?"ok":"ng"));
-res.appendChild(el("b",null,L.ok?"正解":"不正解(正答は"+(q.ans?"○":"×")+")"));
-res.appendChild(el("p",null,q.exp||"解説は未入力です。"));
 if(R.stage==="a"){
-res.appendChild(el("p",null,"どのくらい自信をもって答えられましたか?(復習の間隔に反映されます)"));
+var cp=el("div","res");
+cp.appendChild(el("p",null,"どのくらい自信をもって答えられましたか?(復習の間隔に反映されます)"));
 var cr=el("div","ans");cr.style.marginTop="8px";
 [[1,"自信なし\n間隔: 短め"],[2,"ふつう\n間隔: ふつう"],[3,"自信あり\n間隔: 長め"]].forEach(function(x){
 var b=el("button",null,x[1]);b.style.fontSize="14px";b.style.padding="10px 0";b.style.whiteSpace="pre-line";b.onclick=function(){conf(x[0])};cr.appendChild(b)});
-res.appendChild(cr)}
-else{
+cp.appendChild(cr);card.appendChild(cp)}
+if(R.stage==="c"){
+var L=R.last,res=el("div","res "+(L.ok?"ok":"ng"));
+res.appendChild(el("b",null,L.ok?"正解":"不正解(正答は"+(q.ans?"○":"×")+")"));
+res.appendChild(el("p",null,q.exp||"解説は未入力です。"));
 var o=srs()[q.id],ln="";
 if(R.mode==="study"){
 if(!L.ok)ln="この回の中で、もう一度出題します。";
 else if(L.c===1)ln="自信なしのため、この回の中でもう一度出題します。"}
-if(o)ln+=(ln?" ":"")+"次の復習の目安: "+INT[o.s]+"日後";
-res.appendChild(el("p","meta",ln))}
-card.appendChild(res)}
-if(R.stage==="c"){
+if(o)ln+=(ln?" ":"")+"次の復習の目安: "+effInt(q.id,o.s)+"日後";
+res.appendChild(el("p","meta",ln));card.appendChild(res);
 var nx=el("button","btn",R.queue.length?"次の問題":(R.mode==="exam"?"結果を見る":"完了へ"));nx.style.marginTop="12px";nx.onclick=next;card.appendChild(nx)}
 root.appendChild(card)}
 function renderResult(root){
@@ -382,7 +384,7 @@ var bar=el("div","stkb");
 ser.forEach(function(sj){var v=b[key][sj]||0;if(!v)return;var seg=el("u");seg.style.height=Math.max(1,Math.round(v/mx*H))+"px";seg.style.background=colorOf(sj);bar.appendChild(seg)});
 col.appendChild(bar);col.appendChild(el("div","stkl",i%step===0?b.label:""));wrap.appendChild(col)});
 root.appendChild(wrap)}
-function masterRow(label,qs,m){var n=qs.length;if(!n)return null;var top=INT.length-1,u=0,mt=0;
+function masterRow(label,qs,m){var n=qs.length;if(!n)return null;var top=MAST,u=0,mt=0;
 qs.forEach(function(q){var o=m[q.id];if(!o)u++;else if(o.s>=top)mt++});
 var ln=n-u-mt,row=el("div","mrow");row.appendChild(el("div",null,label+"("+n+"問)"));
 var bar=el("div","mbar");[[mt,"var(--ok)"],[ln,"var(--ac)"],[u,"var(--ln)"]].forEach(function(x){if(!x[0])return;var seg=el("u");seg.style.width=(x[0]/n*100)+"%";seg.style.background=x[1];bar.appendChild(seg)});
@@ -425,7 +427,7 @@ var fm={},fk=[];
 F.forEach(function(l){var q=qm[l.q],key=l.s+" / "+(q?qf(q):"未分類");if(!fm[key]){fm[key]={k:0,n:0};fk.push(key)}fm[key].n++;if(l.ok)fm[key].k++});
 fk.sort().forEach(function(k){barRow(root,k,fm[k].k,fm[k].n)});
 root.appendChild(el("h2",null,"科目別の習得状況"));
-root.appendChild(el("p","meta","習得済み(緑)は、復習の間隔が最大の"+INT[INT.length-1]+"日に達している問題です。学習中(青)は回答済みでまだ達していない問題、灰色は未回答の問題です。科目をタップすると、分野別の習得状況が開きます。"));
+root.appendChild(el("p","meta","習得済み(緑)は、30日間隔の復習に正解し、間隔が60日に達した問題です。習得後も間隔は最大120日まで延びます。学習中(青)は回答済みでまだ達していない問題、灰色は未回答の問題です。科目をタップすると、分野別の習得状況が開きます。"));
 subjects().forEach(function(sj){var qs=live().filter(function(q){return q.subj===sj});if(!qs.length)return;
 var det=el("details"),id="mst:"+sj;det.open=!!OPEN[id];det.ontoggle=function(){OPEN[id]=det.open};
 var sm=el("summary");sm.appendChild(masterRow(sj,qs,m));det.appendChild(sm);
