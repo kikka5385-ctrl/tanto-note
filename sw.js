@@ -1,5 +1,5 @@
 // 内容を更新したら VERSION を変えると、端末のキャッシュも新しくなります
-var VERSION = "v9";
+var VERSION = "v10";
 var CACHE = "shiho-tanto-" + VERSION;
 var FILES = ["./", "index.html", "manifest.webmanifest", "icon-192.png", "icon-512.png"];
 

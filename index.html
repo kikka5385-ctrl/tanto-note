@@ -252,14 +252,14 @@ function answer(val){
 if(R.stage!=="q")return;
 var q=curQ(),ok=(val===q.ans),now=Date.now(),d=Math.min(Math.round((now-R.shownAt)/1000),300);
 var ft=firstToday(q.id),first=R.mode==="study"&&ft;if(ft)R.fa[q.id]=ok;
-R.last={ok:ok,val:val,d:d,t:now};R.n++;if(ok)R.ok++;if(!ok)R.wrong[q.id]=1;R.confirm=false;
+R.last={ok:ok,val:val,d:d,t:now,ans:q.ans};R.n++;if(ok)R.ok++;if(!ok)R.wrong[q.id]=1;R.confirm=false;
 if(first){R.stage="a"}else{writeLog(q,ok,d,now,null);settle(q,ok,null);R.stage="c"}
 touch();renderPractice()}
 function conf(c){var q=curQ(),L=R.last;writeLog(q,L.ok,L.d,L.t,c);settle(q,L.ok,c);L.c=c;R.stage="c";touch();renderPractice()}
-function next(){R.confirm=false;touch();
+function next(){R.confirm=false;R.edit=null;touch();
 if(!R.queue.length){if(R.mode==="exam")finish();else{R.stage="end";R.cur=null;renderPractice()}return}
 R.cur=R.queue.shift();R.shownAt=Date.now();R.stage="q";R.last=null;renderPractice()}
-function finish(){R.confirm=false;touch();R.stage="res";renderPractice()}
+function finish(){R.confirm=false;R.edit=null;R.editRes=null;touch();R.stage="res";renderPractice()}
 function renderPractice(){
 var root=$("p");root.textContent="";
 if(!R)renderSetup(root);else if(R.stage==="res")renderResult(root);else renderRun(root)}
@@ -331,7 +331,11 @@ if(R.mode==="study"){
 if(!L.ok)ln="この回の中で、もう一度出題します。";
 else if(L.c===1)ln="自信なしのため、この回の中でもう一度出題します。"}
 if(o)ln+=(ln?" ":"")+"次の復習の目安: "+effInt(q.id,o.s)+"日後";
-res.appendChild(el("p","meta",ln));card.appendChild(res);
+if(L.ans!==undefined&&L.ans!==q.ans)res.appendChild(el("p","meta","※この回答の正誤は、編集前の正答で判定したものです。"));
+res.appendChild(el("p","meta",ln));
+if(R.mode!=="exam"&&R.edit!==q.id){var ebtn=el("button","btn sub sm","編集");ebtn.style.marginTop="8px";ebtn.onclick=function(){R.edit=q.id;renderPractice()};res.appendChild(ebtn)}
+card.appendChild(res);
+if(R.mode!=="exam"&&R.edit===q.id)card.appendChild(inlineForm(q,function(){R.edit=null;renderPractice()}));
 var nx=el("button","btn",R.queue.length?"次の問題":(R.mode==="exam"?"結果を見る":"完了へ"));nx.style.marginTop="12px";nx.onclick=next;card.appendChild(nx)}
 root.appendChild(card)}
 function renderResult(root){
@@ -347,7 +351,10 @@ root.appendChild(el("h2",null,ex?"間違えた問題":"1回目に間違えた問
 if(!ws.length)root.appendChild(el("p","empty",(!ex&&!fk.length)?"この回の問題は、すべて今日すでに回答済みのため、1回目の成績はありません。":"間違えた問題はありませんでした。"));
 ws.forEach(function(id){var q=D.qs.filter(function(x){return x.id===id})[0];if(!q)return;
 var it=el("div","item"),sp=el("span");sp.appendChild(el("div",null,"["+q.subj+"] "+q.text));
-sp.appendChild(el("div","meta","正答は"+(q.ans?"○":"×")+"。"+(q.exp||"")));it.appendChild(sp);root.appendChild(it)});
+sp.appendChild(el("div","meta","正答は"+(q.ans?"○":"×")+"。"+(q.exp||"")));it.appendChild(sp);
+if(!q.del){var rbtn=el("button","btn sub sm","編集");rbtn.onclick=function(){R.editRes=id;renderPractice()};it.appendChild(rbtn)}
+root.appendChild(it);
+if(R.editRes===id&&!q.del)root.appendChild(inlineForm(q,function(){R.editRes=null;renderPractice()}))});
 var nb=el("button","btn","新しい回を始める");nb.style.marginTop="16px";nb.onclick=function(){R=null;renderPractice()};root.appendChild(nb)}
 
 /* stats */
@@ -454,7 +461,43 @@ if(!w.length)root.appendChild(el("p","empty","間違えた問題はまだあり�
 w.forEach(function(x){var it=el("div","item");it.appendChild(el("span",null,"["+x.q.subj+"] "+x.q.text));it.appendChild(el("span",null,x.w+"/"+x.a+"回誤答"));it.lastChild.style.flex="0 0 auto";it.lastChild.style.color="var(--ng)";root.appendChild(it)})}
 
 /* manage */
-var ML={q:"",subs:{},flds:{},o:"new",lim:50,sel:{}};
+var ML={q:"",subs:{},flds:{},o:"new",lim:50,sel:{}},ME=null,FID=0;
+function qForm(q,cb){
+var id=++FID,wrap=el("div");
+var dls=el("datalist");dls.id="dl-s"+id;subjects().forEach(function(x){var o=el("option");o.value=x;dls.appendChild(o)});
+var dlf=el("datalist");dlf.id="dl-f"+id;fieldsOf("all").forEach(function(x){if(x==="未分類")return;var o=el("option");o.value=x;dlf.appendChild(o)});
+wrap.appendChild(dls);wrap.appendChild(dlf);
+var sb=el("input");sb.setAttribute("list",dls.id);sb.style.width="100%";sb.placeholder="例: 憲法(新しい科目名も入力できます)";
+var fb=el("input");fb.setAttribute("list",dlf.id);fb.style.width="100%";fb.placeholder="例: 人権(省略できます)";
+var tx=el("textarea");tx.rows=3;tx.placeholder="例: 〇〇は□□である。";
+var ab=sel([["t","正しい(○)"],["f","誤り(×)"]],q&&!q.ans?"f":"t",function(){});
+var ex=el("textarea");ex.rows=3;ex.placeholder="根拠条文や判例、誤りの理由など";
+if(q){sb.value=q.subj;fb.value=q.f||"";tx.value=q.text;ex.value=q.exp||""}
+wrap.appendChild(el("label",null,"科目"));wrap.appendChild(sb);
+wrap.appendChild(el("label",null,"分野"));wrap.appendChild(fb);
+wrap.appendChild(el("label",null,"問題文(正誤を判断する一文)"));wrap.appendChild(tx);
+wrap.appendChild(el("label",null,"正答"));wrap.appendChild(ab);
+wrap.appendChild(el("label",null,"解説"));wrap.appendChild(ex);
+var ans0=q?q.ans:null,label=q?"編集を保存":"問題を保存";
+var row=el("div","row");row.style.marginTop="12px";
+var go=el("button","btn",label),msg=el("p","meta","");
+function resetConf(){delete go.dataset.c;go.textContent=label}
+ab.onchange=resetConf;
+go.onclick=function(){
+var t=tx.value.trim(),sj=sb.value.trim();
+if(!sj||!t){msg.textContent="科目と問題文を入力してください。";return}
+var na=ab.value==="t";
+if(q){
+var cur=D.qs.filter(function(x){return x.id===q.id&&!x.del})[0];
+if(!cur){msg.textContent="この問題は削除されたため、保存できません。";return}
+if(na!==ans0&&go.dataset.c!=="1"){go.dataset.c="1";go.textContent="正答が変わります。過去の回答記録はそのままですが保存しますか？";return}
+cur.subj=sj;cur.f=fb.value.trim();cur.text=t;cur.ans=na;cur.exp=ex.value.trim();cur.u=Date.now();
+save();schedule();cb.done()}
+else{D.qs.push({id:newId(),subj:sj,f:fb.value.trim(),text:t,ans:na,exp:ex.value.trim(),u:Date.now()});save();schedule();cb.done()}};
+row.appendChild(go);
+if(q){var cn=el("button","btn sub","キャンセル");cn.onclick=function(){cb.cancel()};row.appendChild(cn)}
+wrap.appendChild(row);wrap.appendChild(msg);return wrap}
+function inlineForm(q,close){var w=el("div","q");w.style.marginTop="12px";w.appendChild(qForm(q,{done:close,cancel:close}));return w}
 function newId(){return "u"+Date.now()+Math.random().toString(36).slice(2,6)}
 function importRows(txt){var rows=parseTable(txt),add=0,dup=0,bad=0,seen={};
 live().forEach(function(q){seen[q.subj+"\u0001"+q.text]=1});
@@ -491,32 +534,19 @@ if(!L.length)box.appendChild(el("p","empty","条件に合う問題がありま�
 L.slice(0,ML.lim).forEach(function(q){var it=el("div","item"),sp=el("span"),o=A[q.id];
 var cb=el("input");cb.type="checkbox";cb.checked=!!ML.sel[q.id];cb.setAttribute("aria-label","選択");cb.style.marginTop="6px";
 cb.onchange=function(){if(cb.checked)ML.sel[q.id]=true;else delete ML.sel[q.id];drawList(box,head)};it.appendChild(cb);
-sp.appendChild(el("div",null,"["+q.subj+(q.f?" / "+q.f:"")+"] "+q.text+"("+(q.ans?"○":"×")+")"));
+sp.appendChild(el("div",null,"["+q.subj+(q.f?" / "+q.f:"")+"] "+q.text+"("+(q.ans?"○":"×")+")"+(ME===q.id?"  ※編集中":"")));
 sp.appendChild(el("div","meta",o?"回答 "+o.a+"日・正答率 "+pct(o.c,o.a)+"%(各日1回目のみ)":"未回答"));it.appendChild(sp);
+var eb=el("button","btn sub sm","編集");eb.onclick=function(){ME=q.id;renderManage();var f=document.getElementById("qform");if(f&&f.scrollIntoView)f.scrollIntoView({behavior:"smooth",block:"start"})};
 var d=el("button","btn sub sm","削除");d.onclick=function(){if(d.dataset.c!=="1"){d.dataset.c="1";d.textContent="本当に削除";return}
-q.del=true;q.u=Date.now();delete ML.sel[q.id];save();schedule();drawList(box,head)};it.appendChild(d);box.appendChild(it)});
+q.del=true;q.u=Date.now();delete ML.sel[q.id];save();schedule();drawList(box,head)};it.appendChild(eb);it.appendChild(d);box.appendChild(it)});
 if(L.length>ML.lim){var mo=el("button","btn sub sm","さらに表示");mo.onclick=function(){ML.lim+=50;drawList(box,head)};box.appendChild(mo)}}
 function renderManage(){
 var root=$("m");root.textContent="";
-root.appendChild(el("h2",null,"問題を追加する"));
-var dls=el("datalist");dls.id="dl-s";subjects().forEach(function(x){var o=el("option");o.value=x;dls.appendChild(o)});
-var dlf=el("datalist");dlf.id="dl-f";fieldsOf("all").forEach(function(x){if(x==="未分類")return;var o=el("option");o.value=x;dlf.appendChild(o)});
-root.appendChild(dls);root.appendChild(dlf);
-var sb=el("input");sb.setAttribute("list","dl-s");sb.style.width="100%";sb.placeholder="例: 憲法(新しい科目名も入力できます)";
-var fb=el("input");fb.setAttribute("list","dl-f");fb.style.width="100%";fb.placeholder="例: 人権(省略できます)";
-var tx=el("textarea");tx.rows=3;tx.placeholder="例: 〇〇は□□である。";
-var ab=sel([["t","正しい(○)"],["f","誤り(×)"]],"t",function(){});
-var ex=el("textarea");ex.rows=3;ex.placeholder="根拠条文や判例、誤りの理由など";
-root.appendChild(el("label",null,"科目"));root.appendChild(sb);
-root.appendChild(el("label",null,"分野"));root.appendChild(fb);
-root.appendChild(el("label",null,"問題文(正誤を判断する一文)"));root.appendChild(tx);
-root.appendChild(el("label",null,"正答"));root.appendChild(ab);
-root.appendChild(el("label",null,"解説"));root.appendChild(ex);
-var add=el("button","btn","問題を保存");add.style.marginTop="12px";
-var msg=el("p","meta","");
-add.onclick=function(){var t=tx.value.trim(),sj=sb.value.trim();if(!sj||!t){msg.textContent="科目と問題文を入力してください。";return}
-D.qs.push({id:newId(),subj:sj,f:fb.value.trim(),text:t,ans:ab.value==="t",exp:ex.value.trim(),u:Date.now()});save();schedule();renderManage()};
-root.appendChild(add);root.appendChild(msg);
+var eq=ME?live().filter(function(x){return x.id===ME})[0]:null;if(ME&&!eq)ME=null;
+var fw=el("div");fw.id="qform";
+fw.appendChild(el("h2",null,eq?"問題を編集する":"問題を追加する"));
+fw.appendChild(qForm(eq,{done:function(){ME=null;renderManage()},cancel:function(){ME=null;renderManage()}}));
+root.appendChild(fw);
 root.appendChild(el("h2",null,"まとめて追加(表計算から貼り付け)"));
 root.appendChild(el("p","meta","列の順番は「科目 / 分野 / 問題文 / 正答(○か×) / 解説」です。スプレッドシートやエクセルで範囲をコピーして貼り付けます。1行目が見出しでも構いません。"));
 var bt=el("textarea");bt.rows=5;bt.setAttribute("aria-label","まとめて追加用の貼り付け欄");root.appendChild(bt);
