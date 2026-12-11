@@ -243,6 +243,7 @@ function startSess(){
 var scope=scopeQs(),n=P.n==="all"?scope.length:parseInt(P.n,10),m=srs(),set;
 if(P.mode==="exam")set=shuffle(scope.filter(function(q){return m[q.id]})).slice(0,n);
 else if(P.mode==="review")set=pickSet(scope,n,"due");
+else if(P.n==="unans")set=shuffle(scope.filter(function(q){return !m[q.id]}));
 else set=pickSet(scope,n,P.how);
 if(!set.length)return;
 var t=Date.now(),ids=set.map(function(q){return q.id});
@@ -264,12 +265,13 @@ function renderPractice(){
 var root=$("p");root.textContent="";
 if(!R)renderSetup(root);else if(R.stage==="res")renderResult(root);else renderRun(root)}
 function renderSetup(root){
+if(P.mode!=="study"&&P.n==="unans")P.n="20";
 var so=subjOpts(true);cleanSel(P.subs,so);
 var fo=fieldOpts(P.subs,true);cleanSel(P.flds,fo);
 var m=srs(),sc=scopeQs(),dn=0,tm=0,nn=0,an=0,mtn=0,top=MAST;
 sc.forEach(function(q){var o=m[q.id];if(!o){nn++;return}an++;var dd=ddays(o);if(dd>=0)dn++;else if(dd===-1)tm++;if(o.s>=top)mtn++});
 var mb=el("div","row");
-[["study","反復学習"],["review","復習"],["exam","実践モード"]].forEach(function(x){var b=el("button","btn"+(P.mode===x[0]?"":" sub"),x[1]);b.onclick=function(){P.mode=x[0];renderPractice()};mb.appendChild(b)});
+[["study","反復学習"],["review","復習"],["exam","実践モード"]].forEach(function(x){var b=el("button","btn"+(P.mode===x[0]?"":" sub"),x[1]);b.onclick=function(){P.mode=x[0];if(P.mode!=="study"&&P.n==="unans")P.n="20";renderPractice()};mb.appendChild(b)});
 root.appendChild(mb);
 var ds={study:"選んだ問題を、すべて1回正解するまで繰り返し出題します。",review:"復習の期限が来た問題だけを出題します。すべて1回正解するまで繰り返します。",exam:"過去に1回以上回答した問題から、ランダムに出題します。間違えても、その回の中で同じ問題はもう出ません。"};
 root.appendChild(el("p","meta",ds[P.mode]));
@@ -281,14 +283,14 @@ root.appendChild(multiPick("ps","科目","ランダム(全科目)",so,P.subs,fun
 root.appendChild(multiPick("pf","分野","ランダム(全分野)",fo,P.flds,function(){renderPractice()}));
 root.appendChild(sel([["name","分野の並び順: 名前順"],["old","分野の並び順: 登録が古い順"],["new","分野の並び順: 登録が新しい順"]],UI.forder,function(v){UI.forder=v;saveUI();renderPractice()}));
 root.appendChild(el("label",null,"② 問題数"));
-root.appendChild(sel([["10","10問"],["20","20問"],["30","30問"],["50","50問"],["all","選択範囲の全問"]],P.n,function(v){P.n=v;renderPractice()}));
+root.appendChild(sel([["10","10問"],["20","20問"],["30","30問"],["50","50問"],["all","選択範囲の全問"]].concat(P.mode==="study"?[["unans","未回答のみ全て"]]:[]),P.n,function(v){P.n=v;renderPractice()}));
 if(P.mode==="study"){root.appendChild(el("label",null,"出題の選び方"));
 root.appendChild(sel([["auto","おまかせ(復習の期限が来た問題と未回答を優先)"],["random","ランダム"]],P.how,function(v){P.how=v;renderPractice()}))}
-var cnt=P.mode==="exam"?an:(P.mode==="review"?dn:sc.length),want=P.n==="all"?cnt:Math.min(parseInt(P.n,10),cnt);
+var cnt=P.mode==="exam"?an:(P.mode==="review"?dn:sc.length),want=P.n==="unans"?nn:(P.n==="all"?cnt:Math.min(parseInt(P.n,10),cnt));
 var info=P.mode==="exam"?"選択範囲のうち回答済みの問題: "+an+"問。今回の出題: "+want+"問":(P.mode==="review"?"選択範囲のうち、復習の期限が来た問題: "+dn+"問。今回の出題: "+want+"問":"選択範囲: "+sc.length+"問(復習の期限が来た問題 "+dn+"問 / 未回答 "+nn+"問 / 習得済み "+mtn+"問)。今回の出題: "+want+"問");
 var im=el("p","meta",info);im.style.marginTop="12px";root.appendChild(im);
 var go=el("button","btn","③ 回答を始める");go.disabled=!want;go.onclick=startSess;root.appendChild(go);
-if(!want)root.appendChild(el("p","empty",P.mode==="exam"?"回答済みの問題がまだありません。先に反復学習で問題を解いてください。":(P.mode==="review"?"復習の期限が来ている問題はありません。":"この条件に当てはまる問題がありません。")))}
+if(!want)root.appendChild(el("p","empty",P.mode==="exam"?"回答済みの問題がまだありません。先に反復学習で問題を解いてください。":(P.mode==="review"?"復習の期限が来ている問題はありません。":(P.n==="unans"?"選択範囲に未回答の問題はありません。":"この条件に当てはまる問題がありません。"))))}
 function renderRun(root){
 var top=el("div","row");top.style.alignItems="center";
 var cl=Object.keys(R.cleared).length;
